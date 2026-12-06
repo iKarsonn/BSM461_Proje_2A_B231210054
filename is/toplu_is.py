@@ -10,8 +10,7 @@ göre değiştirmeniz ve her kararınızı raporda gerekçelendirmeniz beklenir.
 Bağlantılı haftalar: H2 (biçim) · H4 (nesne deposu) · H6–H7 (Spark, explain, çarpıklık) · H9 (tablo biçimi)
 """
 import argparse, time
-from pyspark.sql import SparkSession, functions as F
-
+from pyspark.sql import SparkSession, functions as F, types as T
 ap = argparse.ArgumentParser()
 ap.add_argument("--sablon", required=True, choices=["log", "satis", "iot", "haber"])
 a = ap.parse_args()
@@ -24,16 +23,64 @@ PARQUET = f"s3a://islenmis/{a.sablon}/"
 TABLO = f"s3a://tablolar/{a.sablon}"
 
 # ── 1. Ham veriyi oku ──────────────────────────────────────────────────────
+
+# ── 1. Ham veriyi oku ──────────────────────────────────────────────────────
+SEMA = T.StructType([
+    T.StructField("bolge", T.StringType(), True),
+    T.StructField("nem", T.DoubleType(), True),
+    T.StructField("olay_zamani", T.StringType(), True),
+    T.StructField("sensor_id", T.StringType(), True),
+    T.StructField("sicaklik", T.DoubleType(), True),
+    T.StructField("titresim", T.DoubleType(), True),
+    T.StructField("tarih", T.DateType(), True)
+])
+
 t0 = time.time()
-ham = spark.read.json(HAM)            # TODO (H2): şemayı elle verin — çıkarım tüm veriyi bir kez fazladan okur
-ham = ham.withColumn("olay_zamani", F.to_timestamp("olay_zamani")) \
-         .withColumn("tarih", F.to_date("olay_zamani"))
+
+ham = (spark.read
+       .schema(SEMA)
+       .json(HAM))
+
+ham = (ham
+       .withColumn("olay_zamani", F.to_timestamp("olay_zamani"))
+       .withColumn("tarih", F.to_date("olay_zamani")))
+
 print(f"ham satır: {ham.count():,}   ({time.time()-t0:.1f} s)")
 
+
+
 # ── 2. Temizle ─────────────────────────────────────────────────────────────
-# TODO (Z10, H4–H7): kirli kayıtlar var (eksik alan, boş değer, tekrar eden olay). Ne yapacaksınız —
-#             atmak mı, düzeltmek mi, ayrı bir tabloya almak mı? Kaç kayıt etkilendi? Raporda yazın.
-temiz = ham.dropna(subset=["olay_zamani"]).dropDuplicates()
+
+# Zorunlu alanları eksik veya boş olan kayıtları belirle
+eksik_kosulu = (
+    F.col("olay_zamani").isNull() |
+    F.col("sensor_id").isNull() |
+    (F.trim(F.col("sensor_id")) == "") |
+    F.col("bolge").isNull() |
+    (F.trim(F.col("bolge")) == "") |
+    F.col("sicaklik").isNull() |
+    F.col("nem").isNull() |
+    F.col("titresim").isNull()
+)
+
+eksik_sayisi = ham.filter(eksik_kosulu).count()
+
+# Eksik veya boş alanlı kayıtları çıkar
+gecerli = ham.filter(~eksik_kosulu)
+
+# Tamamen aynı olan kayıtları kaldır
+gecerli_sayisi = gecerli.count()
+temiz = gecerli.dropDuplicates()
+
+tekrar_sayisi = gecerli_sayisi - temiz.count()
+
+print("VERİ TEMİZLEME SONUÇLARI")
+print(f"Başlangıç kayıt sayısı : {ham.count():,}")
+print(f"Eksik/boş kayıt sayısı : {eksik_sayisi:,}")
+print(f"Tekrar kayıt sayısı    : {tekrar_sayisi:,}")
+print(f"Temiz kayıt sayısı     : {temiz.count():,}")
+print(f"Toplam çıkarılan       : {eksik_sayisi + tekrar_sayisi:,}")
+
 
 # ── 3. Parquet olarak yaz ──────────────────────────────────────────────────
 # TODO (H2, H9): hangi sütuna göre bölümlüyorsunuz, neden? Kaç dosya oluştu (küçük dosya problemi, H4)?

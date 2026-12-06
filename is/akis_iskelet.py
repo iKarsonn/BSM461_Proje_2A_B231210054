@@ -51,22 +51,78 @@ olaylar = (ham.select(F.from_json(F.col("value").cast("string"), SEMA).alias("o"
 # TODO (H11): pencere türü (sabit / kayan / oturum) ve boyutu sizin sorunuza uygun mu?
 # TODO (H10–H11): üretici bazı olayları İKİ KEZ gönderiyor. Sayımınız bundan etkileniyor mu?
 #                 Nasıl önlersiniz (dropDuplicates + watermark, idempotent yazma)?
-pencereli = (olaylar
-             .withWatermark("olay_zamani", "2 minutes")
-             .groupBy(F.window("olay_zamani", "1 minute"), F.col(ANAHTAR))
-             .agg(F.count("*").alias("olay_sayisi")))
+
+if a.sablon == "iot":
+    # Eksik veya geçersiz kayıtları temizle
+    temiz_olaylar = (olaylar
+                    .filter(F.col("olay_zamani").isNotNull())
+                    .filter(F.col("sensor_id").isNotNull())
+                    .filter(F.col("sicaklik").isNotNull())
+                    .filter(F.col("nem").isNotNull())
+                    .filter(F.col("titresim").isNotNull()))
+
+    # Titreşim 1.5 ve üzerindeyse anomali kabul et
+    temiz_olaylar = temiz_olaylar.withColumn(
+        "anomali",
+        F.when(F.col("titresim") >= 1.5, 1).otherwise(0)
+    )
+
+    # Sensör ve bir dakikalık zaman penceresi bazında analiz
+    pencereli = (temiz_olaylar
+                 .withWatermark("olay_zamani", "30 minutes")
+                 .groupBy(
+                     F.window("olay_zamani", "1 minute"),
+                     F.col("sensor_id")
+                 )
+                 .agg(
+                     F.count("*").alias("olay_sayisi"),
+                     F.avg("sicaklik").alias("ortalama_sicaklik"),
+                     F.avg("nem").alias("ortalama_nem"),
+                     F.max("sicaklik").alias("maksimum_sicaklik"),
+                     F.max("titresim").alias("maksimum_titresim"),
+                     F.sum("anomali").alias("anomali_sayisi")
+                 ))
+else:
+    # Diğer şablonların mevcut davranışını koru
+    pencereli = (olaylar
+                 .withWatermark("olay_zamani", "30 minutes")
+                 .groupBy(F.window("olay_zamani", "1 minute"), F.col(ANAHTAR))
+                 .agg(F.count("*").alias("olay_sayisi")))
+
 
 # ── 3. Çıktı ───────────────────────────────────────────────────────────────
 # TODO (H11): "konsol" yalnızca geliştirme içindir. Gerçek çıktınız nereye gidiyor (S3/Delta, ES,
 #             servis deposu)? Teslim garantiniz ne: en az bir kez mi, tam bir kez mi? Neden?
+
 if a.cikti == "konsol":
-    sorgu = (pencereli.writeStream.outputMode("update").format("console")
-             .option("truncate", False).option("numRows", 20)
-             .trigger(processingTime="10 seconds").start())
+    # IoT için yalnızca anomali bulunan sensörleri göster
+    if a.sablon == "iot":
+        konsol_verisi = pencereli.filter(F.col("anomali_sayisi") > 0)
+    else:
+        konsol_verisi = pencereli
+
+    sorgu = (konsol_verisi.writeStream
+             .outputMode("update")
+             .format("console")
+             .option("truncate", False)
+             .option("numRows", 20)
+             .trigger(processingTime="10 seconds")
+             .start())
+
+
 else:
-    sorgu = (pencereli.writeStream.outputMode("append").format("parquet")
+    # IoT için temizlenmiş ham kayıtları, diğer şablonlar için olayları yaz
+    if a.sablon == "iot":
+        s3_verisi = temiz_olaylar
+    else:
+        s3_verisi = olaylar
+
+    sorgu = (s3_verisi.writeStream
+             .outputMode("append")
+             .format("parquet")
              .option("path", f"s3a://islenmis/akis/{a.sablon}/")
-             .option("checkpointLocation", f"s3a://islenmis/_checkpoint/{a.sablon}/")   # kalınan yer
-             .trigger(processingTime="30 seconds").start())
+             .option("checkpointLocation", f"s3a://islenmis/_checkpoint/{a.sablon}/")
+             .trigger(processingTime="30 seconds")
+             .start())
 
 sorgu.awaitTermination()
