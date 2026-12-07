@@ -88,12 +88,60 @@ t0 = time.time()
 temiz.write.mode("overwrite").partitionBy("tarih").parquet(PARQUET)
 print(f"Parquet yazıldı: {PARQUET}   ({time.time()-t0:.1f} s)")
 
+
 # ── 4. Delta tablosu ───────────────────────────────────────────────────────
-# TODO (H9): tabloya ikinci bir yazma (ör. düzeltme ya da yeni gün) yapın ve zaman yolculuğuyla
-#            eski sürümü okuyun. Atomik commit'in sizi hangi hatadan koruduğunu raporda anlatın.
-temiz.write.format("delta").mode("overwrite").partitionBy("tarih").save(TABLO)
-print("Delta sürümleri:")
-spark.sql(f"DESCRIBE HISTORY delta.`{TABLO}`").select("version", "timestamp", "operation").show(truncate=False)
+
+# Sürüm 0: Temizlenmiş sensör verileri
+temiz.write.format("delta").mode("overwrite") \
+    .partitionBy("tarih").save(TABLO)
+
+print("Delta version 0 oluşturuldu.")
+
+# Sürüm 1: Anomali etiketi eklenmiş sensör verileri
+zenginlestirilmis = temiz.withColumn(
+    "anomali",
+    F.when(F.col("titresim") >= 1.5, 1).otherwise(0)
+)
+
+zenginlestirilmis.write.format("delta").mode("overwrite") \
+    .option("overwriteSchema", "true") \
+    .partitionBy("tarih").save(TABLO)
+
+print("Delta version 1 oluşturuldu.")
+
+# Sürüm geçmişini göster
+print("DELTA SÜRÜM GEÇMİŞİ:")
+spark.sql(f"DESCRIBE HISTORY delta.`{TABLO}`") \
+    .select("version", "timestamp", "operation") \
+    .show(truncate=False)
+
+
+# Time Travel: Son iki sürümü dinamik olarak oku
+gecmis = spark.sql(f"DESCRIBE HISTORY delta.`{TABLO}`")
+
+son_surum = gecmis.agg(F.max("version")).first()[0]
+eski_surum_no = son_surum - 1
+
+eski_sur = spark.read.format("delta") \
+    .option("versionAsOf", eski_surum_no).load(TABLO)
+
+yeni_sur = spark.read.format("delta") \
+    .option("versionAsOf", son_surum).load(TABLO)
+
+print(f"Eski sürüm numarası: {eski_surum_no}")
+print(f"Yeni sürüm numarası: {son_surum}")
+
+print("ESKİ SÜRÜM KAYIT SAYISI:", eski_sur.count())
+print("YENİ SÜRÜM KAYIT SAYISI:", yeni_sur.count())
+
+print("YENİ SÜRÜM ANOMALİ DAĞILIMI:")
+yeni_sur.groupBy("anomali").count().show()
+
+print("ESKİ SÜRÜM KAYIT SAYISI:", eski_sur.count())
+print("YENİ SÜRÜM KAYIT SAYISI:", yeni_sur.count())
+
+print("YENİ SÜRÜM ANOMALİ DAĞILIMI:")
+yeni_sur.groupBy("anomali").count().show()
 
 # ── 5. Bir analiz sorgusu ve fiziksel planı ────────────────────────────────
 tablo = spark.read.format("delta").load(TABLO)
@@ -109,12 +157,199 @@ t0 = time.time()
 sorgu.show(10, truncate=False)
 print(f"sorgu süresi: {time.time()-t0:.2f} s")
 
+
 # ── 6. Çarpıklık kontrolü (H3, H7) ─────────────────────────────────────────
-# En büyük anahtar toplamın yüzde kaçı? Bölümlere eşit dağılıyor mu? (en dolu ÷ ortalama)
+
+# Sensör bazında kayıt sayılarını hesapla
+sensor_dagilimi = (
+    tablo.groupBy("sensor_id")
+    .count()
+    .orderBy(F.desc("count"))
+)
+
 toplam = tablo.count()
-en_buyuk = sorgu.first()["count"]
-print(f"en büyük anahtarın payı: %{100*en_buyuk/toplam:.1f}   (ideal dağılımda her anahtar eşit pay alırdı)")
-# TODO (H7): bu anahtara göre join ya da groupBy yapan bir işte ne olur? Spark UI'da (localhost:4040)
-#            görev sürelerine bakın; gerekiyorsa tuzlama uygulayıp ÖNCE/SONRA süresini ölçün.
+sensor_sayisi = sensor_dagilimi.count()
+en_buyuk = sensor_dagilimi.first()["count"]
+ortalama = toplam / sensor_sayisi
+
+print("DOĞAL VERİ DAĞILIMI")
+print(f"Toplam kayıt             : {toplam:,}")
+print(f"Farklı sensör sayısı     : {sensor_sayisi}")
+print(f"En yoğun sensör kaydı    : {en_buyuk:,}")
+print(f"Ortalama sensör kaydı    : {ortalama:.1f}")
+print(f"En büyük sensör / ortalama: {en_buyuk / ortalama:.2f}")
+
+print("En yoğun 10 sensör:")
+sensor_dagilimi.show(10, truncate=False)
+
+
+# Kontrollü Data Skew deneyi
+# sensor-120 kayıtlarını 40 kat çoğalt
+
+yogun_sensor = tablo.filter(
+    F.col("sensor_id") == "sensor-120"
+)
+
+tekrarlar = (
+    yogun_sensor
+    .withColumn(
+        "_tekrar",
+        F.explode(F.sequence(F.lit(1), F.lit(40)))
+    )
+    .drop("_tekrar")
+)
+
+skew_verisi = tablo.unionByName(tekrarlar)
+
+print("KONTROLLÜ SKEW VERİSİ")
+print("Toplam kayıt:", skew_verisi.count())
+
+skew_dagilimi = (
+    skew_verisi.groupBy("sensor_id")
+    .count()
+    .orderBy(F.desc("count"))
+)
+
+skew_toplam = skew_verisi.count()
+skew_ortalama = skew_toplam / sensor_sayisi
+skew_en_buyuk = skew_dagilimi.first()["count"]
+
+print(f"En yoğun sensör kaydı: {skew_en_buyuk:,}")
+print(f"Ortalama sensör kaydı: {skew_ortalama:.1f}")
+print(f"En büyük / ortalama: {skew_en_buyuk / skew_ortalama:.2f}")
+
+skew_dagilimi.show(5, truncate=False)
+# SALTING DENEYİ
+# sensor-120 kayıtlarını 8 alt gruba dağıt
+
+tuzlu_veri = skew_verisi.withColumn(
+    "salt",
+    F.when(
+        F.col("sensor_id") == "sensor-120",
+        F.pmod(
+            F.xxhash64("olay_zamani", "sicaklik", "nem"),
+            F.lit(8)
+        )
+    ).otherwise(F.lit(0))
+)
+
+tuzlu_dagilim = (
+    tuzlu_veri
+    .groupBy("sensor_id", "salt")
+    .count()
+)
+
+sicak_sensor = tuzlu_dagilim.filter(
+    F.col("sensor_id") == "sensor-120"
+)
+
+print("SALTING SONRASI SENSOR-120 DAĞILIMI")
+sicak_sensor.orderBy("salt").show(8, truncate=False)
+
+salt_istatistik = sicak_sensor.agg(
+    F.max("count").alias("en_yuksek"),
+    F.min("count").alias("en_dusuk"),
+    F.avg("count").alias("ortalama")
+).first()
+
+print(f"En yüksek alt grup: {salt_istatistik['en_yuksek']:,}")
+print(f"En düşük alt grup: {salt_istatistik['en_dusuk']:,}")
+print(f"Alt grup ortalaması: {salt_istatistik['ortalama']:.1f}")
+
+
+# SALTING ONCESI VE SONRASI PERFORMANS KARSILASTIRMASI
+
+
+# SALTING ONCESI VE SONRASI 5 TEKRARLI PERFORMANS TESTI
+
+normal_sureler = []
+tuzlu_sureler = []
+
+normal_dict = None
+tuzlu_dict = None
+
+for i in range(5):
+
+    # Her turda calisma sirasini degistir
+    if i % 2 == 0:
+        yontemler = ["normal", "tuzlu"]
+    else:
+        yontemler = ["tuzlu", "normal"]
+
+    for yontem in yontemler:
+
+        baslangic = time.time()
+
+        if yontem == "normal":
+            sonuc = (
+                skew_verisi
+                .groupBy("sensor_id")
+                .count()
+                .collect()
+            )
+        else:
+            sonuc = (
+                tuzlu_veri
+                .groupBy("sensor_id", "salt")
+                .count()
+                .groupBy("sensor_id")
+                .agg(F.sum("count").alias("count"))
+                .collect()
+            )
+
+        sure = time.time() - baslangic
+
+        sonuc_dict = {
+            row["sensor_id"]: row["count"]
+            for row in sonuc
+        }
+
+        if yontem == "normal":
+            normal_sureler.append(sure)
+            normal_dict = sonuc_dict
+        else:
+            tuzlu_sureler.append(sure)
+            tuzlu_dict = sonuc_dict
+
+        print(
+            f"Tur {i + 1} - {yontem}: {sure:.3f} saniye"
+        )
+
+
+# Medyan hesaplama
+normal_sirali = sorted(normal_sureler)
+tuzlu_sirali = sorted(tuzlu_sureler)
+
+normal_medyan = normal_sirali[2]
+tuzlu_medyan = tuzlu_sirali[2]
+
+print("\n5 TEKRARLI PERFORMANS SONUCLARI")
+
+print("Salting olmadan sureler:", normal_sureler)
+print("Salting ile sureler:    ", tuzlu_sureler)
+
+print(f"Normal medyan: {normal_medyan:.3f} saniye")
+print(f"Salting medyan: {tuzlu_medyan:.3f} saniye")
+
+print(
+    "Sonuclar ayni mi?:",
+    normal_dict == tuzlu_dict
+)
+
+if normal_medyan > 0:
+    fark_yuzdesi = (
+        (tuzlu_medyan - normal_medyan)
+        / normal_medyan
+    ) * 100
+
+    print(f"Sure farki: %{fark_yuzdesi:.2f}")
+
+if tuzlu_medyan > 0:
+    print(
+        f"Normal / Salting sure orani: "
+        f"{normal_medyan / tuzlu_medyan:.2f}"
+    )
+
 
 spark.stop()
+

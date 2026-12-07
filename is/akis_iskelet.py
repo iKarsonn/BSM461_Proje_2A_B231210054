@@ -10,6 +10,7 @@ Varsayılan hâliyle her 1 dakikalık pencerede anahtar başına olay sayısın�
 Bağlantılı haftalar: H3 (idempotentlik) · H10 (Kafka, ofset, teslim) · H11 (pencere, watermark, garanti)
 """
 import argparse
+import time
 from pyspark.sql import SparkSession, functions as F, types as T
 
 ap = argparse.ArgumentParser()
@@ -32,18 +33,92 @@ SEMA = {
 spark = SparkSession.builder.appName(f"akis-{a.sablon}").getOrCreate()
 spark.sparkContext.setLogLevel("WARN")
 
-# ── 1. Kafka'dan oku ───────────────────────────────────────────────────────
-# TODO (H10): startingOffsets "latest" mi "earliest" mi? İş yeniden başlarsa nereden devam eder?
-ham = (spark.readStream.format("kafka")
-       .option("kafka.bootstrap.servers", "kafka:29092")
-       .option("subscribe", KONU)
-       .option("startingOffsets", "latest")
-       .load())
 
-olaylar = (ham.select(F.from_json(F.col("value").cast("string"), SEMA).alias("o"),
-                      F.col("timestamp").alias("islem_zamani"))     # Kafka'ya ulaştığı an
-              .select("o.*", "islem_zamani")
-              .withColumn("olay_zamani", F.to_timestamp("olay_zamani")))   # olayın gerçekte olduğu an
+# ── 1. Kafka'dan oku ───────────────────────────────────────────────────────
+
+ham = (
+    spark.readStream.format("kafka")
+    .option("kafka.bootstrap.servers", "kafka:29092")
+    .option("subscribe", KONU)
+    .option("startingOffsets", "latest")
+    .load()
+)
+
+olaylar = (
+    ham.select(
+        F.from_json(
+            F.col("value").cast("string"), SEMA
+        ).alias("o"),
+        F.col("timestamp").alias("islem_zamani")
+    )
+    .select("o.*", "islem_zamani")
+    .withColumn(
+        "olay_zamani",
+        F.to_timestamp("olay_zamani")
+    )
+    .withColumn(
+        "gecikme_dakika",
+        (
+            F.col("islem_zamani").cast("long")
+            - F.col("olay_zamani").cast("long")
+        ) / 60.0
+    )
+)
+
+              
+# ── GECIKME OLCUMU ────────────────────────────────────────────────────────
+
+gecikme_toplamlari = {
+    "toplam": 0,
+    "gec": 0,
+    "30_dakikadan_fazla": 0
+}
+
+def gecikme_raporu(batch_df, batch_id):
+    gecerli = batch_df.filter(
+        F.col("olay_zamani").isNotNull()
+        & F.col("gecikme_dakika").isNotNull()
+    )
+
+    sonuc = gecerli.agg(
+        F.count("*").alias("toplam"),
+        F.sum(
+            F.when(F.col("gecikme_dakika") > 0, 1).otherwise(0)
+        ).alias("gec"),
+        F.sum(
+            F.when(F.col("gecikme_dakika") > 30, 1).otherwise(0)
+        ).alias("30_dakikadan_fazla")
+    ).first()
+
+    toplam = sonuc["toplam"] or 0
+    gec = sonuc["gec"] or 0
+    fazla = sonuc["30_dakikadan_fazla"] or 0
+
+    gecikme_toplamlari["toplam"] += toplam
+    gecikme_toplamlari["gec"] += gec
+    gecikme_toplamlari["30_dakikadan_fazla"] += fazla
+
+    genel_toplam = gecikme_toplamlari["toplam"]
+    genel_gec = gecikme_toplamlari["gec"]
+    genel_fazla = gecikme_toplamlari["30_dakikadan_fazla"]
+
+    gec_orani = (
+        genel_gec / genel_toplam * 100
+        if genel_toplam > 0 else 0
+    )
+
+    print("\n========== GECIKME RAPORU ==========")
+    print(f"Batch numarasi: {batch_id}")
+    print(f"Bu batch gecerli kayit: {toplam}")
+    print(f"Bu batch gec gelen: {gec}")
+    print(f"Bu batch 30 dk'dan fazla gec: {fazla}")
+    print("-----------------------------------")
+    print(f"Toplam gecerli kayit: {genel_toplam}")
+    print(f"Toplam gec gelen: {genel_gec}")
+    print(f"Toplam 30 dk'dan fazla gec: {genel_fazla}")
+    print(f"Genel gec gelen oranı: %{gec_orani:.2f}")
+    print("===================================\n")
+
 
 # ── 2. Pencere ve watermark ────────────────────────────────────────────────
 # TODO (H11): watermark süresini seçin ve gerekçelendirin. Üretici olayların ~%5'ini 1–10 dakika
@@ -125,4 +200,65 @@ else:
              .trigger(processingTime="30 seconds")
              .start())
 
-sorgu.awaitTermination()
+
+# Gecikme olcum akisini baslat
+gecikme_sorgusu = (
+    olaylar.writeStream
+    .foreachBatch(gecikme_raporu)
+    .option(
+        "checkpointLocation",
+        "s3a://islenmis/_checkpoint/gecikme/iot/"
+    )
+    .trigger(processingTime="10 seconds")
+    .start()
+)
+
+
+son_batch_id = -1
+dusurulen_toplam = 0
+gelen_toplam = 0
+
+try:
+    while sorgu.isActive:
+        ilerleme = sorgu.lastProgress
+
+        if ilerleme is not None:
+            batch_id = ilerleme.get("batchId", -1)
+
+            if batch_id != son_batch_id:
+                son_batch_id = batch_id
+
+                batch_gelen = ilerleme.get("numInputRows", 0)
+                gelen_toplam += batch_gelen
+
+                durumlar = ilerleme.get("stateOperators", [])
+
+                batch_dusurulen = sum(
+                    int(durum.get("numRowsDroppedByWatermark", 0) or 0)
+                    for durum in durumlar
+                )
+
+                dusurulen_toplam += batch_dusurulen
+
+                kayip_orani = (
+                    dusurulen_toplam / gelen_toplam * 100
+                    if gelen_toplam > 0 else 0
+                )
+
+                print("\n========== WATERMARK KAYIP RAPORU ==========")
+                print(f"Batch numarasi: {batch_id}")
+                print(f"Bu batch gelen kayit: {batch_gelen}")
+                print(f"Bu batch watermark nedeniyle atilan: {batch_dusurulen}")
+                print(f"Toplam gelen kayit: {gelen_toplam}")
+                print(f"Toplam watermark nedeniyle atilan: {dusurulen_toplam}")
+                print(f"Toplam kayip orani: %{kayip_orani:.4f}")
+                print("============================================\n")
+
+        time.sleep(2)
+
+except KeyboardInterrupt:
+    print("Akis durduruluyor...")
+
+finally:
+    sorgu.stop()
+    gecikme_sorgusu.stop()
