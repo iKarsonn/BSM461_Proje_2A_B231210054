@@ -1,0 +1,24 @@
+Z11 - KAFKA BAGLANTI HATASI DENEYI
+
+Test adresi: 127.0.0.1:19092
+Ana Kafka servisi: Etkilenmedi
+Gönderilmeye çalışılan mesaj: 3
+
+SONUÇLAR:
+Bağlantı hatası: Connection refused
+Başarılı teslimat: 0
+Başarısız teslimat: 3
+Flush sonrası bekleyen mesaj: 0
+
+Callback hata mesajı:
+Local: Message timed out
+
+DEĞERLENDİRME:
+Kafka bağlantısı bulunmadığında üç mesajın da
+teslim edilemediği gözlemlenmiştir.
+Teslimat callback mekanizması tüm başarısız
+mesajları raporlamıştır.
+
+Test, bağlantı hatasının algılanmasını doğrular.
+Otomatik yeniden gönderim veya kalıcı mesaj
+kuyruğu davranışını doğrulamaz.

@@ -1,0 +1,19 @@
+Z11 - MONGODB BAGLANTI HATASI DENEYI
+
+Test adresi: 127.0.0.1:27018
+Gerçek MongoDB servisi: Etkilenmedi
+
+SONUÇ:
+Bağlantı hatası: ServerSelectionTimeoutError
+MongoDB erişimi: Başarısız
+Hata yakalama: Başarılı
+
+DEĞERLENDİRME:
+MongoDB servisine erişilemeyen bir port üzerinden
+bağlantı kurulmaya çalışılmıştır. İstemci,
+belirlenen zaman aşımı süresi sonunda
+ServerSelectionTimeoutError hatasını yakalamıştır.
+
+Test, MongoDB erişim hatasının algılanabildiğini
+doğrular. Gerçek servis kesintisi veya otomatik
+kurtarma davranışı test edilmemiştir.
