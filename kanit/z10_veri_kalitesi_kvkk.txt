@@ -1,0 +1,72 @@
+Z10 - VERI KALITESI VE KVKK DEGERLENDIRMESI
+
+1. VERI KALITESI KONTROLLERI
+
+Ham veri: 500.000 kayit
+Eksik veya bos zorunlu alan iceren kayit: 992
+Tamamen ayni tekrar kayit: 1.025
+Temiz veri: 497.983
+Toplam cikarilan kayit: 2.017
+
+Veri tutma orani: %99,5966
+Cikarilan kayit orani: %0,4034
+
+Zorunlu alanlar:
+- olay_zamani
+- sensor_id
+- bolge
+- sicaklik
+- nem
+- titresim
+
+NULL ve bos sensor_id/bolge degerleri filtrelenmistir.
+Tamamen ayni kayitlar dropDuplicates() ile kaldirilmistir.
+
+2. ANOMALI ANALIZI
+
+Anomali kriteri: titresim >= 1.5
+
+Toplam temiz kayit: 497.983
+Anomali kayit: 2.003
+Normal kayit: 495.980
+
+Anomali orani: yaklasik %0,4022
+
+3. BOYUT TABLOSU KONTROLU
+
+Temiz veri ile sensor boyut tablosu birlestirilmistir.
+Birlesmis kayit sayisi: 497.983
+Boyut bilgisi eslesmeyen kayit: 0
+
+4. KVKK VE VERI GIZLILIGI
+
+Proje, IoT sensor telemetri verileri uzerinde calismaktadir.
+Veri alanlari sensor kimligi, bolge, olay zamani,
+sicaklik, nem ve titresim olcumlerinden olusmaktadir.
+
+Mevcut veri semasinda ad, soyad, telefon, e-posta,
+T.C. kimlik numarasi veya dogrudan kisi kimligi
+tasiyan bir alan bulunmamaktadir.
+
+Veri minimizasyonu:
+Analiz icin gerekli sensor ve olcum alanlari kullanilmistir.
+
+Gizlilik:
+Gercek kisi verisi yerine sentetik IoT verisi kullanilmistir.
+
+Saklama:
+Ham veri icin senaryo kartinda 365 gunluk saklama
+gereksinimi tanimlanmistir.
+
+5. SINIRLILIKLAR
+
+- Sicaklik, nem ve titresim icin fiziksel aralik
+  dogrulamasi mevcut batch temizleme kodunda yoktur.
+- Sensor kimligi tek basina gercek bir kisiyi tanimlamaz;
+  ancak baska verilerle iliskilendirilebilme riski ayrica
+  degerlendirilmelidir.
+- Bu calisma KVKK uyumlulugunun hukuki veya teknik
+  sertifikasyonu degildir.
+- Uretim ortami icin erisim kontrolu, sifre yonetimi,
+  sifreleme, log guvenligi ve saklama/silme politikasi
+  ayrica uygulanmalidir.
