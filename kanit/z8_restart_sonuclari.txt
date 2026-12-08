@@ -1,0 +1,31 @@
+Z8 - SPARK STREAMING CHECKPOINT VE RESTART TESTI
+
+Kafka Topic: z8_restart_test
+Checkpoint: s3a://islenmis/_checkpoint/z8_restart_test/
+Output: s3a://islenmis/akis/z8_restart_test/
+
+Test adimlari:
+1. Kafka topic'ine 5 test mesaji gonderildi.
+2. Spark Structured Streaming uygulamasi baslatildi.
+3. Checkpoint olusturuldu ve ilk batch tamamlandi.
+4. Spark uygulamasi durduruldu.
+5. Ayni script ve checkpoint kullanilarak uygulama yeniden baslatildi.
+6. Yeniden baslatma sonrasinda test-mesaji-06 Kafka'ya gonderildi.
+
+Sonuclar:
+- Checkpoint offsets/0 ve commits/0 olusturuldu.
+- Yeniden baslatma sonrasi offsets/1 ve commits/1 olusturuldu.
+- Iki Parquet cikti dosyasi olusturuldu.
+- Parquet dosyalarindan toplam 6 mesaj okundu.
+- Ilk 5 mesaj ve yeniden baslatma sonrasi gonderilen 6. mesaj bulundu.
+- Tekrarlanan mesaj tespit edilmedi.
+
+Sonuc:
+Ayni checkpoint kullanilarak yeniden baslatilan Spark Structured
+Streaming uygulamasi kaldigi offset konumundan devam etmistir.
+Test kapsaminda onceki mesajlar yeniden islenmemis ve yeni mesaj
+basariyla Parquet ciktiya yazilmistir.
+
+Sinirlilik:
+Test kontrollu uygulama durdurma ve yeniden baslatma deneyidir.
+Gercek Kafka broker arizasi veya donanim arizasi simulasyonu degildir.

@@ -1,0 +1,41 @@
+Z3 - PARTITION, REPLICATION VE CONSISTENCY
+
+TOPIC:
+sensorler
+
+PARTITION DENEYLERİ:
+6 partition:
+Mesaj sayısı: 5897
+Maksimum/ortalama dağılım: 1.245
+
+12 partition:
+Mesaj sayısı: 5896
+Maksimum/ortalama dağılım: 1.447
+
+24 partition:
+Mesaj sayısı: 5867
+Maksimum/ortalama dağılım: 1.673
+
+GERÇEK TOPIC YAPILANDIRMASI:
+Partition sayısı: 6
+Replication Factor: 1
+Leader: 1
+Replica: 1
+ISR: 1
+
+PRODUCER:
+acks=all
+enable.idempotence=True
+Message key=sensor_id
+
+DEĞERLENDİRME:
+Bu deneyde 6 partition en dengeli dağılımı
+sağlamıştır. Daha fazla partition kullanılması
+dağılım dengesini otomatik olarak iyileştirmemiştir.
+
+Tek broker bulunduğundan gerçek broker failover
+deneyi gerçekleştirilememiştir. RF=1 nedeniyle
+yüksek erişilebilirlik sağlanmamaktadır.
+
+Üretim mimarisi için en az 3 broker, RF=3 ve
+uygun min.insync.replicas yapılandırması önerilir.
