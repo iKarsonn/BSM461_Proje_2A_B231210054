@@ -1,0 +1,45 @@
+# Z11 – Hata Senaryoları ve Dayanıklılık Deneyleri
+
+## 1. Delta Lake yazma hatası
+
+**Deney:** 100 kayıt içeren başlangıç Delta tablosuna 1.000 kayıtlık yeni bir veri yazımı denenmiş, işlem sırasında hata oluşturulmuştur.
+
+**Sonuçlar:**
+- Başlangıç kayıt sayısı: 100
+- Yazma işlemi: Başarısız
+- Hata türü: AnalysisException
+- Hata sonrası kayıt sayısı: 100
+- Önceki sürüm korundu: Evet
+- Delta geçmişinde yeni bir başarılı yazma sürümü oluşmadı.
+
+**Değerlendirme:** Başarısız yazma girişiminden sonra önceki Delta tablosu sürümünün korunduğu gözlemlenmiştir. Ancak hata türü nedeniyle işlemin fiziksel yazma aşamasında kesildiği kesin olarak söylenemez.
+
+## 2. Kafka bağlantı hatası
+
+**Deney:** Ana Kafka servisine müdahale etmeden, erişilemeyen 127.0.0.1:19092 adresine üç test mesajı gönderilmiştir.
+
+**Sonuçlar:**
+- Gönderilmeye çalışılan mesaj: 3
+- Başarılı teslimat: 0
+- Başarısız teslimat: 3
+- Flush sonrası bekleyen mesaj: 0
+- Hata: Local: Message timed out
+
+**Değerlendirme:** Kafka bağlantısı kurulamadığında mesaj teslimatlarının başarısız olduğu ve callback mekanizmasının hataları yakaladığı doğrulanmıştır.
+
+## 3. MongoDB bağlantı hatası
+
+**Deney:** Çalışan MongoDB servisini durdurmadan, erişilemeyen 127.0.0.1:27018 adresine bağlantı denenmiştir.
+
+**Sonuçlar:**
+- Bağlantı: Başarısız
+- Hata türü: ServerSelectionTimeoutError
+- Hata yakalama: Başarılı
+
+**Değerlendirme:** MongoDB erişilemediğinde istemcinin zaman aşımı hatasını yakaladığı doğrulanmıştır.
+
+## Genel değerlendirme
+
+Üç farklı hata senaryosu incelenmiştir. Delta Lake deneyinde başarısız yazma girişiminden sonra önceki veri sürümü korunmuştur. Kafka ve MongoDB deneylerinde ise bağlantı hatalarının istemci tarafından algılanabildiği gösterilmiştir.
+
+Deneyler gerçek ana servisleri durdurmadan, izole test ortamları ve erişilemeyen bağlantı adresleri kullanılarak gerçekleştirilmiştir. Bu nedenle gerçek broker çökmesi, servis kurtarma süresi, otomatik yeniden deneme ve yüksek erişilebilirlik davranışları test kapsamı dışındadır.
