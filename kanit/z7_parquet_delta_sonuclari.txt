@@ -1,0 +1,34 @@
+Z7 - PARQUET VE DELTA KARSILASTIRMASI
+
+Veri kaynağı: s3a://tablolar/iot
+Kayıt sayısı: 497983
+
+YAZMA SÜRELERİ:
+Parquet: 13.629 saniye
+Delta: 5.088 saniye
+
+KAYIT SAYISI:
+Parquet: 497983
+Delta: 497983
+
+5 TEKRARLI SORGU TESTİ:
+Parquet: 0.360, 0.266, 0.270, 0.362, 0.249 saniye
+Parquet medyan: 0.270 saniye
+
+Delta: 0.524, 0.491, 0.587, 0.444, 0.431 saniye
+Delta medyan: 0.491 saniye
+
+Sorgu sonuçları aynı mı: True
+
+DELTA SÜRÜM GEÇMİŞİ:
+Version 0 - WRITE
+
+DEĞERLENDİRME:
+Bu deneyde Delta yazma işlemi daha kısa sürmüştür.
+Parquet sorgu medyanı ise Delta sorgu medyanından
+daha düşük ölçülmüştür.
+
+Her iki formatta da aynı sayıda kayıt saklanmış ve
+sorgu sonuçları eşit çıkmıştır.
+
+Sonuçlar tek makineli deney ortamına özgüdür.
