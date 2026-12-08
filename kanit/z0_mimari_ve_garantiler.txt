@@ -1,0 +1,122 @@
+
+Z0 - SISTEM MIMARISI VE GARANTI MEKANIZMALARI
+
+1. SISTEM MIMARISI
+
+Veri uretimi:
+Python tabanli sentetik IoT veri ureticisi kullanilmistir.
+200 sensor icin sicaklik, nem ve titresim olcumleri uretilmistir.
+
+Mesajlasma:
+Apache Kafka 4.0.0, KRaft mimarisiyle kullanilmistir.
+sensorler konusu 6 partition olarak yapilandirilmistir.
+Mesaj anahtari sensor_id'dir.
+
+Toplu ve akis isleme:
+Apache Spark 3.5.3 kullanilmistir.
+Toplu isleme ile ham veriler temizlenmis, Parquet ve Delta
+formatlarinda saklanmistir.
+Structured Streaming ile Kafka verileri okunarak zaman
+pencereleri ve watermark uygulanmistir.
+
+Nesne depolama:
+SeaweedFS S3 uyumlu nesne deposu kullanilmistir.
+ham, islenmis ve tablolar bucket'lari olusturulmustur.
+
+Veri tablolari:
+Parquet ve Delta Lake kullanilmistir.
+Delta Lake surumleme ve time travel destegi saglamistir.
+
+Servis deposu:
+MongoDB 7.0 kullanilmistir.
+Sensor ve bolge/zaman sorgulari icin indeksler olusturulmustur.
+
+Arama ve gorsellestirme:
+Elasticsearch 8.15.3 ve Kibana kullanilmistir.
+IoT sensor verileri Elasticsearch'e aktarilmis ve Kibana
+dashboard uzerinde gorsellestirilmistir.
+
+2. VERI AKISI
+
+Python veri ureticisi
+    -> Kafka sensorler konusu
+    -> Spark Structured Streaming
+    -> Parquet cikti ve S3 checkpoint
+
+Toplu veri akisi:
+Python veri ureticisi
+    -> S3 ham bucket
+    -> Spark batch isleme
+    -> Veri temizleme
+    -> Parquet ve Delta Lake
+    -> MongoDB servis deposu
+    -> Elasticsearch
+    -> Kibana dashboard
+
+3. TESLIM VE ISLEME GARANTILERI
+
+Kafka producer:
+- acks=all kullanilmistir.
+- enable.idempotence=True kullanilmistir.
+- linger.ms=20 ve LZ4 sikistirma secilmistir.
+- Mesaj anahtari sensor_id olarak belirlenmistir.
+
+Sinirlilik:
+Kafka tek broker uzerinde calismaktadir.
+sensorler konusu 6 partition ve replication factor 1
+olarak yapilandirilmistir.
+Bu nedenle broker arizasina karsi kopya yedekliligi yoktur.
+acks=all tek broker ortaminda coklu broker dayanıkliligi saglamaz.
+
+Uygulama seviyesinde tekrar:
+Producer idempotence yeniden denemelerden kaynaklanan
+tekrar riskini azaltir; uygulamanin bilerek ikinci kez
+gonderdigi olaylari engellemez.
+Batch temizlemede tamamen ayni kayitlar kaldirilmistir.
+
+Spark Structured Streaming:
+- startingOffsets=latest kullanilmistir.
+- 1 dakikalik sabit pencere uygulanmistir.
+- 30 dakikalik watermark kullanilmistir.
+- S3 cikti modu append olarak ayarlanmistir.
+- Checkpoint S3 uzerinde tutulmustur.
+- Gecikme olcumleri foreachBatch ile raporlanmistir.
+
+Yeniden baslatma testi:
+5 mesaj gonderilmis, Spark uygulamasi durdurulup ayni
+checkpoint ile yeniden baslatilmistir.
+Yeniden baslatma sonrasinda 1 yeni mesaj gonderilmistir.
+Parquet ciktilarinda toplam 6 mesaj gorulmus ve tekrar
+tespit edilmemistir.
+
+4. DEPOLAMA VE SURUMLEME
+
+SeaweedFS S3 uzerinde ham, islenmis ve tablolar bucket'lari
+kullanilmistir.
+Parquet analitik depolama icin, Delta Lake ise surumlu
+tablo islemleri ve time travel icin kullanilmistir.
+
+5. WATERMARK TESTI
+
+Watermark: 30 dakika
+Kontrollu gec olay orani: %5
+Maksimum gecikme: 40 dakika
+Toplam incelenen kayit: 5.388
+Watermark nedeniyle dusurulen: 41
+Kayip orani: %0,7610
+
+Sonuc: Olculen kayip orani senaryo kartindaki %1
+sinirinin altinda kalmistir.
+
+6. SINIRLILIKLAR VE URETIM DEGERLENDIRMESI
+
+- Kafka tek brokerlidir; broker failover saglanmaz.
+- Kafka replication factor 1'dir.
+- Elasticsearch ve MongoDB tek dugumlu yerel servislerdir.
+- S3 erisim bilgileri gelistirme konfigurasyonunda acik
+  metin olarak tanimlanmistir.
+- Uretim ortaminda secret yonetimi, erisim kontrolu,
+  sifreleme, yedeklilik ve izleme eklenmelidir.
+- Spark checkpoint yeniden baslatma davranisini destekler;
+  bu tek basina tum sistem icin uctan uca exactly-once
+  garantisi anlamina gelmez.
