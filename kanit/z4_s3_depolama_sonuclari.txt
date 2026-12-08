@@ -1,0 +1,78 @@
+
+Z4 - S3 NESNE DEPOLAMA VE DOSYA ORGANIZASYONU
+
+1. DEPOLAMA MIMARISI
+
+SeaweedFS S3 uyumlu nesne depolama kullanilmistir.
+
+Uc bucket:
+- ham
+- islenmis
+- tablolar
+
+Ham veri JSONL formatinda saklanmistir.
+Islenmis veri Parquet formatinda saklanmistir.
+Delta Lake tablolarinin verileri ve transaction loglari
+tablolar bucket'inda tutulmustur.
+
+2. HAM VERI
+
+Dosya sayisi: 7 JSONL
+Toplam boyut: 71.780.307 byte
+Ortalama dosya boyutu: 10.254.329,57 byte
+Yaklasik toplam boyut: 71,78 MB
+
+3. ISLENMIS VERI
+
+Dosya sayisi: 56 Parquet
+Toplam boyut: 8.344.133 byte
+Ortalama dosya boyutu: yaklasik 149.002 byte
+Yaklasik toplam boyut: 8,34 MB
+
+4. DELTA LAKE DEPOLAMASI
+
+Parquet dosya sayisi: 840
+Toplam fiziksel Parquet boyutu: 125.333.159 byte
+
+Delta transaction log nesne sayisi: 18
+Toplam log boyutu: 846.644 byte
+
+Bu fiziksel boyutlar birden fazla calistirma ve
+Delta surumunden kalan dosyalari icermektedir.
+Bu nedenle yalnizca guncel mantiksal tablo boyutunu
+temsil etmez.
+
+5. DOSYA ORGANIZASYONU
+
+Ham ve islenmis IoT verileri tarih bazli
+klasorleme/partition yapisiyla saklanmistir.
+
+Parquet dosyalari Spark tarafindan olusturulmustur.
+Delta Lake transaction loglari tablo surumlerini
+ve islemlerin kaydini tutmustur.
+
+6. DEGERLENDIRME
+
+Ham JSONL dosyalari daha buyuk dosyalar halinde
+olusturulmustur.
+
+Islenmis Parquet dosyalari daha kucuk boyutludur.
+Ancak ortalama 149 KB dosya boyutu, buyuk olcekli
+ortamlarda kucuk dosya problemine dikkat edilmesi
+gerektigini gostermektedir.
+
+Delta Lake tekrarli yazma islemlerinde eski fiziksel
+dosyalari hemen silmez. Bu nedenle fiziksel depolama
+kullanimi mantiksal tablo boyutundan buyuk olabilir.
+
+Bu projede VACUUM islemi uygulanmamistir.
+
+7. SINIRLILIKLAR
+
+- Olcumler yerel SeaweedFS ortamina aittir.
+- Ham, Parquet ve Delta verileri farkli isleme
+  asamalarini ve farkli surumleri temsil eder.
+- Bu boyutlar birebir ayni veri kumesinin format
+  karsilastirmasi olarak yorumlanmamalidir.
+- Uretim ortaminda dosya birlestirme, retention,
+  lifecycle ve temizlik politikasi gereklidir.

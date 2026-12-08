@@ -1,0 +1,71 @@
+
+Z2 - JSON VE PARQUET KARSILASTIRMASI
+
+Veri kaynagi:
+S3 islenmis/iot/
+Toplam kayit: 497.983
+
+1. DOSYA BOYUTLARI
+
+JSON:
+76.482.315 byte
+76,482 MB
+
+Parquet Snappy:
+7.816.586 byte
+7,817 MB
+
+Parquet GZIP:
+6.785.924 byte
+6,786 MB
+
+Boyut azalmasi:
+Snappy, JSON'a gore yaklasik %89,8 daha kucuk.
+GZIP, JSON'a gore yaklasik %91,1 daha kucuk.
+GZIP, Snappy'den yaklasik %13,2 daha kucuk.
+
+2. YAZMA SURELERI
+
+JSON: 6,99 saniye
+Parquet Snappy: 6,24 saniye
+Parquet GZIP: 6,39 saniye
+
+3. SORGU SURELERI
+
+Bes olcum ve bir isinma calistirmasi sonrasi medyan:
+
+JSON: 0,061 saniye
+Parquet Snappy: 0,061 saniye
+Parquet GZIP: 0,040 saniye
+
+Sonuclar:
+JSON = Snappy: True
+JSON = GZIP: True
+
+4. OPTIMIZASYON INCELEMESI
+
+Tum formatlarda ReadSchema ile yalnizca gerekli
+sutunlar okunmustur:
+sensor_id, sicaklik, tarih
+
+PushedFilters:
+tarih >= 2026-12-04
+
+Parquet tarafinda Batched: true,
+JSON tarafinda Batched: false gorulmustur.
+
+Bu durum Parquet'in sutun bazli okuma ve
+batch isleme avantajlarini gostermektedir.
+
+5. DEGERLENDIRME
+
+Parquet, JSON'a gore belirgin depolama avantaji
+saglamistir. Snappy sikistirma yazma ve okuma
+performansi acisindan dengeli bir secenektir.
+
+GZIP daha kucuk dosya boyutu saglamis ancak
+bu deneyde sorgu suresi de daha dusuk olmustur.
+
+Veri kumesi ve sorgu boyutu kucuk oldugundan
+bu sureler genel performans garantisi olarak
+yorumlanmamalidir.

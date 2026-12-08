@@ -1,0 +1,86 @@
+
+Z6 - SERVIS DEPOSU VE VERI MODELI
+
+1. SECILEN SERVIS DEPOSU
+
+MongoDB 7.0 kullanilmistir.
+Veritabani: bsm461
+Collection: sensor_olcumleri
+
+MongoDB, sensör olcumlerinin esnek belge yapisinda
+saklanmasi ve servis sorgularinin hizli yapilabilmesi
+amaciyla secilmistir.
+
+2. VERI AKTARIMI
+
+Kaynak: S3 islenmis/iot/ Parquet verileri
+Aktarilan kayit: 497.983
+MongoDB kayit sayisi: 497.983
+
+Aktarim sonrasi kaynak ve hedef kayit sayilari
+birbirini dogrulamaktadir.
+
+3. VERI MODELI
+
+Her belge bir sensör olcumunu temsil eder.
+
+Temel alanlar:
+- sensor_id
+- olay_zamani
+- bolge
+- sicaklik
+- nem
+- titresim
+
+4. INDEKSLER
+
+idx_sensor_zaman:
+sensor_id ASC, olay_zamani DESC
+
+idx_bolge_zaman:
+bolge ASC, olay_zamani DESC
+
+Bu indeksler sensör bazli zaman araligi ve bolge
+bazli son olcum sorgularini desteklemek amaciyla
+olusturulmustur.
+
+5. PERFORMANS TESTI
+
+Sensör bazli sorgu:
+100 tekrarli olcum
+
+Minimum: 0,480 ms
+p50: 0,729 ms
+p95: 0,985 ms
+p99: 1,223 ms
+Maksimum: 1,533 ms
+
+Indeksli bolge sorgusu:
+executionTimeMillis: 4
+IXSCAN kullanilmistir.
+
+COLLSCAN temel sorgusu:
+executionTimeMillis: 282
+497.983 belge incelenmistir.
+
+Tekil olcumde 282 ms / 4 ms = 70,5 kat
+fark gorulmustur. Bu oran kontrollu ve tekrarlanan
+bir benchmark sonucu degildir.
+
+6. DEGERLENDIRME
+
+MongoDB indeksleri, ilgili sorgularda tum koleksiyonun
+taranmasini onleyerek daha az belge incelenmesini
+saglamistir.
+
+Sensor ve bolge alanlari sorgu erisim desenlerine
+uygun indeks anahtarlari olarak secilmistir.
+
+7. SINIRLILIKLAR
+
+- MongoDB tek dugumlu yerel ortamda calismaktadir.
+- Replication ve sharding uygulanmamistir.
+- Test sonuclari yerel Docker ortaminin performansini
+  yansitmaktadir.
+- Tek seferlik COLLSCAN ve IXSCAN sureleri genel
+  performans garantisi olarak yorumlanmamalidir.

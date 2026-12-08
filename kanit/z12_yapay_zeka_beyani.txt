@@ -1,0 +1,46 @@
+
+Z12 - YAPAY ZEKA KULLANIM BEYANI
+
+Bu projede OpenAI ChatGPT yapay zeka aracindan
+yardimci bir arac olarak yararlanilmistir.
+
+Yapay zeka destegi alinan alanlar:
+
+1. Kod gelistirme ve hata ayiklama:
+Python, PySpark, Kafka, MongoDB ve Elasticsearch
+kodlarinin incelenmesi, olasi hatalarin belirlenmesi
+ve cozum onerilerinin degerlendirilmesi.
+
+2. Teknik kararlar:
+Kafka producer ayarlari, partition yapisi,
+Spark watermark ve checkpoint mekanizmalari,
+Parquet ve Delta Lake kullanimi gibi konularda
+teknik aciklamalar ve karar destegi.
+
+3. Deney ve sonuc analizi:
+Performans olcumlerinin yorumlanmasi,
+veri kalitesi sonuclarinin degerlendirilmesi,
+depolama ve kapasite hesaplarinin kontrol edilmesi.
+
+4. Raporlama:
+Proje mimarisi, deney sonuclari, teknik
+sinirliliklar ve rapor metinlerinin duzenlenmesi.
+
+Insan katkisi ve dogrulama:
+
+Proje ortami Docker uzerinde ekip tarafindan
+kurulmus ve calistirilmistir.
+Deney komutlari uygulanmis, cikan loglar ve
+olcumler incelenmistir.
+Kodlar ve teknik kararlar proje gereksinimleri
+dogrultusunda degerlendirilmis, sonuclar
+gercek calistirmalarla kontrol edilmistir.
+
+Yapay zeka tarafindan sunulan oneriler otomatik
+olarak dogru kabul edilmemis; proje ortami,
+kodlar ve deney sonuclariyla karsilastirilmistir.
+
+Yapay zeka, proje ekibinin yerine gecen bir
+arac olarak degil, teknik gelistirme ve
+dokumantasyon surecini destekleyen bir arac
+olarak kullanilmistir.
