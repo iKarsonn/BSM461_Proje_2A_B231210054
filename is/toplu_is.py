@@ -145,6 +145,41 @@ yeni_sur.groupBy("anomali").count().show()
 
 # ── 5. Bir analiz sorgusu ve fiziksel planı ────────────────────────────────
 tablo = spark.read.format("delta").load(TABLO)
+# Z5: Sensör boyut tablosunu oku ve ölçüm verileriyle birleştir
+boyut = (
+    spark.read
+    .option("header", True)
+    .option("inferSchema", True)
+    .csv("s3a://ham/boyut/iot/sensorler.csv")
+    .select("sensor_id", "model", "kurulum_yili")
+)
+
+zengin_tablo = tablo.join(
+    boyut,
+    on="sensor_id",
+    how="left"
+)
+
+print("BOYUT TABLOSU JOIN KONTROLÜ")
+print("Birleştirilmiş kayıt:", zengin_tablo.count())
+print(
+    "Boyut bilgisi eşleşmeyen kayıt:",
+    zengin_tablo.filter(F.col("model").isNull()).count()
+)
+# Sensör modeline göre ölçüm ve anomali analizi
+model_analizi = (
+    zengin_tablo
+    .groupBy("model")
+    .agg(
+        F.count("*").alias("olcum_sayisi"),
+        F.round(F.avg("sicaklik"), 2).alias("ortalama_sicaklik"),
+        F.sum("anomali").alias("anomali_sayisi")
+    )
+    .orderBy(F.desc("olcum_sayisi"))
+)
+
+print("SENSOR MODELİNE GORE ANALİZ")
+model_analizi.show(truncate=False)
 ANAHTAR = {"log": "ip", "satis": "urun_id", "iot": "sensor_id", "haber": "kaynak"}[a.sablon]
 
 # TODO (H6–H7): bu sorguyu kendi sorunuzla değiştirin. explain() çıktısını raporda satır satır

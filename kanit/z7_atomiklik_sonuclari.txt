@@ -1,0 +1,28 @@
+Z7 - DELTA LAKE ATOMIKLIK TESTI
+
+Test tablosu:
+s3a://tablolar/z7_atomiklik_test
+
+Deney adımları:
+1. 100 kayıtlık başlangıç Delta tablosu oluşturuldu.
+2. 1000 kayıtlık yeni veri yazımı denendi.
+3. Yazma sırasında kontrollü hata oluşturuldu.
+4. Hata sonrasında tablo tekrar okundu.
+
+SONUÇLAR:
+Başlangıç kayıt sayısı: 100
+Yazma girişimi: Başarısız
+Hata türü: AnalysisException
+Hata sonrası kayıt sayısı: 100
+Önceki sürüm korundu: True
+
+Delta sürüm geçmişi:
+Version 0 - WRITE
+
+DEĞERLENDİRME:
+Başarısız yazma girişiminden sonra önceki Delta sürümü
+korundu. Sürüm geçmişinde yeni bir başarılı yazma sürümü
+oluşmadı. Deney, bu kontrollü hata senaryosunda Delta
+atomikliğini destekleyen bir sonuç vermiştir.
+
+Not: Deney tek bir kontrollü hata senaryosunu kapsamaktadır.
