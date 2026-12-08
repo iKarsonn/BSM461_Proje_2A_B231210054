@@ -1,0 +1,113 @@
+
+Z1 - KAPASITE VE OLCEKLENEBILIRLIK HESAPLARI
+
+1. SENARYO GEREKSINIMLERI
+
+Ortalama veri hizi: 60.000 kayit/saniye
+Tepe yuk katsayisi: 8x
+Tepe veri hizi: 480.000 kayit/saniye
+Ham veri saklama suresi: 365 gun
+Gec gelen veri orani: %5
+Maksimum gecikme: 30 dakika
+Izin verilen veri kaybi: en fazla %1
+Sensor sayisi: 200
+
+2. KAYIT SAYISI HESAPLARI
+
+Gunluk kayit:
+60.000 x 60 x 60 x 24
+= 5.184.000.000 kayit/gun
+
+Yillik kayit:
+5.184.000.000 x 365
+= 1.892.160.000.000 kayit/yil
+
+Tepe yuk:
+60.000 x 8
+= 480.000 kayit/saniye
+
+3. JSON HAM VERI BOYUTU TAHMINI
+
+500.000 ham kaydin JSONL dosyalari:
+Toplam boyut: 71.780.307 byte
+
+Ortalama kayit boyutu:
+71.780.307 / 500.000
+= 143,56 byte/kayit
+
+Ortalama hizda:
+60.000 x 143,56
+= yaklasik 8,61 MB/s
+
+Gunluk:
+yaklasik 744,22 GB/gun
+
+Yillik:
+yaklasik 271,64 TB/yil
+
+Tepe yukte:
+yaklasik 68,91 MB/s
+
+4. PARQUET SNAPPY BOYUTU TAHMINI
+
+497.983 temiz kayit icin Parquet Snappy:
+Toplam boyut: 7.816.586 byte
+
+Ortalama kayit boyutu:
+7.816.586 / 497.983
+= yaklasik 15,70 byte/kayit
+
+Ortalama hizda:
+60.000 x 15,70
+= yaklasik 0,942 MB/s
+
+Gunluk:
+yaklasik 81,37 GB/gun
+
+Yillik:
+yaklasik 29,70 TB/yil
+
+Tepe yukte:
+yaklasik 7,53 MB/s
+
+5. YEDEKLILIK VE KAPASITE PAYI
+
+Parquet tahminine ornek olarak 3 kopya ve %20 bos kapasite
+payi uygulanirsa:
+
+29,70 TB x 3 x 1,20
+= yaklasik 106,92 TB
+
+Bu deger varsayimsal kapasite planidir.
+Mevcut projede S3 tek dugumlu yerel SeaweedFS olarak
+calismaktadir. Uc kopyali depolama uygulanmis degildir.
+
+Kafka replication factor 1'dir. Kafka yedekliligi ile
+S3 nesne depolama kapasitesi birbirinden ayri
+degerlendirilmelidir.
+
+6. KARSILASTIRMA VE DEGERLENDIRME
+
+JSONL, insan tarafindan okunabilir ve ham veri aktarimi
+icin uygun bir formattir. Ancak daha fazla depolama alani
+gerektirir.
+
+Parquet Snappy, sutun bazli saklama ve sikistirma
+sayesinde analitik veri icin daha dusuk depolama
+gereksinimi sunar.
+
+Olcumlerimizde Parquet Snappy dosya boyutu JSON'a
+gore yaklasik %89,8 daha dusuktur.
+
+7. VARSAYIMLAR VE SINIRLILIKLAR
+
+- JSON olcumu 500.000 ham kayit uzerinden alinmistir.
+- Parquet olcumu 497.983 temiz kayit uzerinden alinmistir.
+- Bu nedenle boyut karsilastirmasi birebir ayni kayit
+  kumesi uzerinden yapilmamistir.
+- Kapasite tahminleri ortalama kayit boyutunun zaman
+  boyunca sabit kaldigi varsayimina dayanir.
+- Metadata, indeks, checkpoint, Delta log ve kucuk
+  dosya ek yukleri bu tahminlere dahil degildir.
+- Gercek uretim kapasitesi yuk ve depolama testleriyle
+  ayrica dogrulanmalidir.
