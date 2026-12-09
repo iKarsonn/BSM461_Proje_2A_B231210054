@@ -1,0 +1,69 @@
+
+Z5 - PERFORMANS KARARI VE OLCUM SONUCLARI
+
+1. DENEYIN AMACI
+
+Kontrollu carpiklik olusturulan sensor verisinde normal
+gruplama ile salting (tuzlama) yonteminin performansi
+karsilastirilmistir.
+
+Sensor-120 kayitlari 40 kat cogaltilarak kontrollu
+carpiklik olusturulmustur. Tuzlama yonteminde bu sensorun
+kayitlari 8 alt gruba dagitilmistir.
+
+2. OLCUM YONTEMI
+
+Her iki yontem icin birer isinma turu uygulanmistir.
+Isinma turlari performans olcumlerine dahil edilmemistir.
+
+Ardindan her yontem ayni veri uzerinde 5 kez calistirilmistir.
+Calisma sirasi turlar arasinda degistirilerek sira etkisi
+azaltilmaya calisilmistir.
+
+3. HAM OLCUM SONUCLARI
+
+Normal yontem (saniye):
+1.496, 0.958, 0.976, 0.852, 0.757
+
+Tuzlama yontemi (saniye):
+1.105, 0.960, 1.055, 0.895, 0.814
+
+4. ORTALAMA VE MEDYAN SONUCLARI
+
+Normal yontem:
+Ortalama: 1.008 saniye
+Medyan: 0.958 saniye
+
+Tuzlama yontemi:
+Ortalama: 0.966 saniye
+Medyan: 0.960 saniye
+
+Ortalama sure farki: -%4.16
+Medyan farki: Tuzlama 0.002 saniye daha yavas.
+
+Iki yontemin hesapladigi sonuclar aynidir (True).
+
+5. PERFORMANS KARARI
+
+Tuzlama yonteminin ortalama suresi yaklasik %4.16 daha
+dusuk cikmistir. Ancak medyan sureler neredeyse aynidir.
+Bu nedenle olcumler, tuzlamanin belirgin ve guvenilir bir
+performans avantaji sagladigini gostermemektedir.
+
+Dogal veri dagiliminda en buyuk sensor / ortalama orani
+1.09 oldugundan normal gruplama tercih edilmistir.
+Kontrollu carpiklik deneyinde bu oran 35.82'ye cikmistir.
+Bu sonuc, belirgin carpiklik olustugunda tuzlamanin
+veriyi alt gruplara dagitmak icin kullanilabilecegini
+gostermektedir.
+
+Bu deneyin sonucuna gore tuzlama her durumda kullanilmasi
+gereken bir optimizasyon degildir. Veri dagilimina ve
+olcum sonuclarina gore karar verilmelidir.
+
+6. SINIRLILIKLAR
+
+Olcumler yerel Docker/Spark ortaminda yapilmistir.
+Bes tekrar ve tek bir kontrollu carpiklik senaryosu,
+tum veri hacimleri ve dagitik sistemler icin genel
+performans garantisi vermez.

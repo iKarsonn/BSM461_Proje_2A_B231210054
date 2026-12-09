@@ -1,0 +1,36 @@
+
+Z5 - GRAFIKLER VE BULGULAR
+
+GRAFIK 1: Sensor Modellerine Gore Anomali Sayisi
+
+KM-5: 394
+SN-12: 329
+SN-10: 320
+TX-100: 255
+TX-200: 705
+
+Bulgu:
+TX-200 model grubu 705 anomali ile toplam anomalilerin
+yaklasik %35,2'sini olusturmaktadir. Bu oran, ilgili
+model grubunda anomali yogunlugunun dikkat cekici
+oldugunu gostermektedir. Ancak model tek basina ariza
+nedeni olarak yorumlanmamalidir.
+
+GRAFIK 2: Sensor Modellerine Gore Ortalama Sicaklik
+
+KM-5: 21,63 C
+SN-12: 21,26 C
+SN-10: 22,07 C
+TX-100: 24,23 C
+TX-200: 21,96 C
+
+Bulgu:
+TX-100 model grubunun ortalama sicakligi 24,23 C ile
+en yuksektir. SN-12 model grubu ise 21,26 C ile en
+dusuk ortalamaya sahiptir. Bu degerler model gruplarinin
+genel ortalamalarini gostermektedir; tek basina ariza
+veya nedensellik kaniti degildir.
+
+Veri kaynagi:
+is/toplu_is.py dosyasindaki boyut tablosu JOIN'i
+sonrasinda elde edilen Spark toplulastirma sonuclari.
