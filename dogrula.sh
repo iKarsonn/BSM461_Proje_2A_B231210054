@@ -16,7 +16,7 @@ docker compose ps
 echo
 
 for s in bsm461-kafka bsm461-s3 bsm461-araclar bsm461-spark; do
-  if [ -z "$(docker ps -q -f name=^/${s}$)" ]; then
+  if [ -z "$(docker ps -q --filter "name=${s}$")" ]; then
     echo "❌ $s çalışmıyor. Önce: docker compose up -d"
     exit 1
   fi
