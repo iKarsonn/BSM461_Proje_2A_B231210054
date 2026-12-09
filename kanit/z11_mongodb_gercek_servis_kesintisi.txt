@@ -1,0 +1,33 @@
+Z11 - MongoDB Gerçek Servis Kesintisi Deneyi
+
+Amaç:
+MongoDB servisinin durması durumunda istemcinin bağlantı
+kuramadığını ve servis yeniden başlatıldığında erişimin
+geri geldiğini doğrulamak.
+
+1. Servisin durdurulması:
+Komut: docker compose stop mongo
+Sonuç: bsm461-mongo konteyneri başarıyla durduruldu.
+
+2. Kesinti sırasında bağlantı kontrolü:
+PyMongo ile mongodb://mongo:27017 adresine ping isteği
+gönderildi. Servise erişilemediği doğrulandı.
+
+3. Servisin yeniden başlatılması:
+Komut: docker compose start mongo
+Sonuç: bsm461-mongo konteyneri başarıyla başlatıldı.
+
+4. Kurtarma kontrolü:
+PyMongo ile tekrar ping isteği gönderildi.
+Sonuç: {'ok': 1.0}
+MongoDB yeniden erişilebilir hale geldi.
+
+Değerlendirme:
+Gerçek MongoDB konteyneri durdurularak servis kesintisi
+oluşturulmuş, bağlantı kaybı gözlemlenmiş ve servis manuel
+olarak yeniden başlatıldıktan sonra erişim doğrulanmıştır.
+
+Sınırlılık:
+Bu deney tek MongoDB konteyneri üzerinde gerçekleştirilmiştir.
+Otomatik failover, replika kümesi veya veri kaybı garantisi
+test edilmemiştir.
