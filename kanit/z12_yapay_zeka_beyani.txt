@@ -1,13 +1,14 @@
 
 Z12 - YAPAY ZEKA KULLANIM BEYANI
 
+
 Bu projede OpenAI ChatGPT yapay zeka aracindan
 yardimci bir arac olarak yararlanilmistir.
 
 Yapay zeka destegi alinan alanlar:
 
 1. Kod gelistirme ve hata ayiklama:
-Python, PySpark, Kafka, MongoDB ve Elasticsearch
+Python, PySpark, MongoDB, Spark ve Elasticsearch
 kodlarinin incelenmesi, olasi hatalarin belirlenmesi
 ve cozum onerilerinin degerlendirilmesi.
 
